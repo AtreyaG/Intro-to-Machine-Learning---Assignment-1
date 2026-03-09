@@ -20,11 +20,14 @@ class FFNN(nn.Module):
         super(FFNN, self).__init__()
         self.h = h
         self.W1 = nn.Linear(input_dim, h)
+        self.W2 = nn.Linear(h, h//2)
         self.activation = nn.ReLU() # The rectified linear unit; one valid choice of activation function
         self.output_dim = 5
-        self.W2 = nn.Linear(h, self.output_dim)
+        self.W3 = nn.Linear(h//2, self.output_dim)
 
-        self.softmax = nn.LogSoftmax() # The softmax function that converts vectors into probability distributions; computes log probabilities for computational benefits
+        self.dropout = nn.Dropout(p=0.4)
+
+        self.softmax = nn.LogSoftmax(dim=-1) # The softmax function that converts vectors into probability distributions; computes log probabilities for computational benefits
         self.loss = nn.NLLLoss() # The cross-entropy/negative log likelihood loss taught in class
 
     def compute_Loss(self, predicted_vector, gold_label):
@@ -32,10 +35,21 @@ class FFNN(nn.Module):
 
     def forward(self, input_vector):
         # [to fill] obtain first hidden layer representation
+        hidden_linear = self.W1(input_vector)
+        hidden = self.activation(hidden_linear)
+        hidden = self.dropout(hidden)
+
+        hidden_linear2 = self.W2(hidden)
+        hidden2 = self.activation(hidden_linear2)
+        hidden2 = self.dropout(hidden2)
 
         # [to fill] obtain output layer representation
 
+        output  = self.W3(hidden2)
+
         # [to fill] obtain probability dist.
+
+        predicted_vector = self.softmax(output)
 
         return predicted_vector
 
@@ -183,5 +197,44 @@ if __name__ == "__main__":
         print("Validation accuracy for epoch {}: {}".format(epoch + 1, correct / total))
         print("Validation time for this epoch: {}".format(time.time() - start_time))
 
-    # write out to results/test.out
+    print("========== Testing ==========")
+    model.eval()
+    loss = None
+    correct = 0
+    total = 0
+    start_time = time.time()
+
+    with open(args.test_data) as f:
+        test = json.load(f)
+    test_raw = []
+    for elt in test:
+        test_raw.append((elt["text"].split(), int(elt["stars"] - 1)))
+    test_data = convert_to_vector_representation(test_raw, word2index)
+
+    minibatch_size = 16
+    N = len(test_data)
+
+    for minibatch_index in tqdm(range(N // minibatch_size)):
+        optimizer.zero_grad()
+        loss = None
+        for example_index in range(minibatch_size):
+            input_vector, gold_label = test_data[minibatch_index * minibatch_size + example_index]
+            predicted_vector = model(input_vector)
+            predicted_label = torch.argmax(predicted_vector)
+            correct += int(predicted_label == gold_label)
+            total += 1
+            example_loss = model.compute_Loss(predicted_vector.view(1,-1), torch.tensor([gold_label]))
+            if loss is None:
+                loss = example_loss
+            else:
+                loss += example_loss
+        loss = loss / minibatch_size
+
+    print("Testing completed")
+    print("Test accuracy: {}".format(correct / total))
+    print("Test time: {}".format(time.time() - start_time))
+
+    os.makedirs("results", exist_ok=True)
+    with open("results/test.out", "w") as f:
+        f.write("Test accuracy: {}\n".format(correct / total))
     
