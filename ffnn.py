@@ -197,44 +197,4 @@ if __name__ == "__main__":
         print("Validation accuracy for epoch {}: {}".format(epoch + 1, correct / total))
         print("Validation time for this epoch: {}".format(time.time() - start_time))
 
-    print("========== Testing ==========")
-    model.eval()
-    loss = None
-    correct = 0
-    total = 0
-    start_time = time.time()
-
-    with open(args.test_data) as f:
-        test = json.load(f)
-    test_raw = []
-    for elt in test:
-        test_raw.append((elt["text"].split(), int(elt["stars"] - 1)))
-    test_data = convert_to_vector_representation(test_raw, word2index)
-
-    minibatch_size = 16
-    N = len(test_data)
-
-    for minibatch_index in tqdm(range(N // minibatch_size)):
-        optimizer.zero_grad()
-        loss = None
-        for example_index in range(minibatch_size):
-            input_vector, gold_label = test_data[minibatch_index * minibatch_size + example_index]
-            predicted_vector = model(input_vector)
-            predicted_label = torch.argmax(predicted_vector)
-            correct += int(predicted_label == gold_label)
-            total += 1
-            example_loss = model.compute_Loss(predicted_vector.view(1,-1), torch.tensor([gold_label]))
-            if loss is None:
-                loss = example_loss
-            else:
-                loss += example_loss
-        loss = loss / minibatch_size
-
-    print("Testing completed")
-    print("Test accuracy: {}".format(correct / total))
-    print("Test time: {}".format(time.time() - start_time))
-
-    os.makedirs("results", exist_ok=True)
-    with open("results/test.out", "w") as f:
-        f.write("Test accuracy: {}\n".format(correct / total))
-    
+ 
